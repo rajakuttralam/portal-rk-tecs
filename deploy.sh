@@ -52,7 +52,7 @@ echo "========================================"
 echo "5. Uploading files to S3..."
 echo "========================================"
 
-aws s3 sync dist/ s3://rkconsulting-website --delete
+aws s3 sync dist/ s3://rk-tecs-portal --delete
 
 if [ $? -ne 0 ]; then
     echo "S3 deployment failed."
@@ -65,7 +65,7 @@ echo "6. Creating CloudFront invalidation..."
 echo "========================================"
 
 aws cloudfront create-invalidation \
-    --distribution-id E2UJQRN595MARD \
+    --distribution-id EJPSDPUB4SWJM \
     --paths "/*"
 
 if [ $? -ne 0 ]; then
