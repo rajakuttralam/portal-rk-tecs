@@ -66,3 +66,21 @@ The supplied token has deliberately not been embedded in source code or this ZIP
 ## Demo mode
 
 If the API base URL is cleared, the generic CRUD page uses localStorage sample records. This is only for UI testing, not shared persistence or production use.
+
+## Tenant CRUD schema
+
+The REST API page now consumes the tenants response envelope (`{ data: [...], pagination: {...} }`) and renders MongoDB `_id`, `tenantCode`, `tenantName`, `status`, `workspace.defaultCurrency`, `workspace.timezone`, `storage.provider`, `storage.bucketName`, and `storage.tenantIsolation`.
+
+Create and update forms submit the matching nested JSON structure:
+
+```json
+{
+  "tenantCode": "RKCONSULTING",
+  "tenantName": "RK Consulting",
+  "status": "active",
+  "workspace": { "defaultCurrency": "INR", "timezone": "Asia/Kolkata" },
+  "storage": { "provider": "AWS_S3", "bucketName": "eagleepc-rkconsulting-documents", "tenantIsolation": "dedicated_bucket" }
+}
+```
+
+The backend generates `_id`; the UI uses that value for `PUT /api/v1/tenants/{_id}` and `DELETE /api/v1/tenants/{_id}`. Confirm those write routes and accepted fields against the backend contract.
