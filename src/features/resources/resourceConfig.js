@@ -19,5 +19,5 @@ export const getPath = (obj, path) => path.split('.').reduce((v,k)=>v?.[k],obj)
 export function inferColumns(rows) {
   const first = rows?.[0]
   if (!first) return []
-  return Object.keys(first).filter(k => k !== '__v' && k !== 'createdAt' && k !== 'updatedAt').map(key => ({ key, label: key.replace(/([A-Z])/g,' $1').replace(/^./,s=>s.toUpperCase()) }))
+  return Object.keys(first).filter(k => !['_id', 'id', '__v', 'createdAt', 'updatedAt'].includes(k)).map(key => ({ key, label: key.replace(/([A-Z])/g,' $1').replace(/^./,s=>s.toUpperCase()) }))
 }
