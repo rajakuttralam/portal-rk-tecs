@@ -28,6 +28,10 @@ const getAtPath = (object, path) => path.split('.').reduce((value, key) => value
 export default function ResourcePage({ resource }) {
   const dispatch = useDispatch()
   const state = useSelector(s => s.resources[resource])
+  const tenantState = useSelector(s => s.resources.tenants)
+  const roleState = useSelector(s => s.resources.roles)
+  const tenantRows = tenantState.rows || []
+  const roleRows = roleState.rows || []
   const [query, setQuery] = useState(''), [modal, setModal] = useState(false), [editing, setEditing] = useState(null)
   const [tenantForm, setTenantForm] = useState(TENANT_DEFAULT)
   const [userForm, setUserForm] = useState({})
@@ -38,6 +42,14 @@ export default function ResourcePage({ resource }) {
   const meta = RESOURCE_META[resource]
 
   useEffect(() => { dispatch(fetchResource({ resource })) }, [dispatch, resource])
+  useEffect(() => {
+    if (resource === 'users' && !tenantState.loaded && !tenantState.loading) {
+      dispatch(fetchResource({ resource: 'tenants' }))
+    }
+    if (resource === 'users' && !roleState.loaded && !roleState.loading) {
+      dispatch(fetchResource({ resource: 'roles' }))
+    }
+  }, [dispatch, resource, tenantState.loaded, tenantState.loading, roleState.loaded, roleState.loading])
 
   // Filter again at the rendering boundary so an API-provided _id can never become a visible column.
   const columns = (resource === 'tenants' ? tenantColumns : inferColumns(state.rows)).filter(column => !SYSTEM_FIELDS.has(column.key))
@@ -58,7 +70,7 @@ export default function ResourcePage({ resource }) {
       setTenantForm({ tenantCode: row.tenantCode || '', tenantName: row.tenantName || '', status: row.status || 'active', workspace: { defaultCurrency: row.workspace?.defaultCurrency || 'INR', timezone: row.workspace?.timezone || 'Asia/Kolkata' }, storage: { provider: row.storage?.provider || 'AWS_S3', bucketName: row.storage?.bucketName || '', tenantIsolation: row.storage?.tenantIsolation || 'dedicated_bucket' } })
     } else if (resource === 'users') {
       const copy = cleanRecord(row)
-      setMemberships(Array.isArray(copy.memberships) ? copy.memberships.map(item => typeof item === 'object' && item ? cleanRecord(item) : {}) : [])
+      setMemberships(Array.isArray(copy.memberships) ? copy.memberships.map(item => { const membership = typeof item === 'object' && item ? cleanRecord(item) : {}; const roleKey = ['roleIds', 'roles', 'roleId', 'role'].find(key => Object.prototype.hasOwnProperty.call(membership, key)) || 'roleIds'; return { ...membership, tenantId: item?.tenantId?._id ?? item?.tenantId ?? '', [roleKey]: normalizeRoleIds(item?.[roleKey] ?? item?.roleIds ?? item?.roles ?? item?.roleId) } }) : [])
       delete copy.memberships
       setUserForm(copy); setActiveUserTab('details')
     } else { setJsonForm(JSON.stringify(cleanRecord(row), null, 2)); setUserForm(cleanRecord(row)) }
@@ -82,7 +94,7 @@ export default function ResourcePage({ resource }) {
   const setTenant = (key, value) => setTenantForm(form => ({ ...form, [key]: value }))
   const setNested = (group, key, value) => setTenantForm(form => ({ ...form, [group]: { ...form[group], [key]: value } }))
   const updateUserField = (path, value) => setUserForm(form => setAtPath(form, path, value))
-  const addMembership = () => setMemberships(items => [...items, blankLike(membershipTemplate)])
+  const addMembership = () => setMemberships(items => [...items, { ...blankLike(membershipTemplate), tenantId: '', roleIds: [] }])
 
   return <>
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><div className="text-xs font-semibold uppercase tracking-[.16em] text-indigo-600">EagleEPM · Administration</div><h1 className="mt-1 text-2xl font-bold text-slate-900">{meta.title}</h1><p className="mt-1 text-sm text-slate-500">{meta.description}</p></div><button className="btn btn-primary" onClick={openCreate}><Plus size={16}/> Add {meta.singular}</button></div>
@@ -98,7 +110,7 @@ export default function ResourcePage({ resource }) {
         {resource === 'tenants' ? <div className="grid gap-4 sm:grid-cols-2"><Field label="Tenant name" required><input className="field" required value={tenantForm.tenantName} onChange={event => setTenant('tenantName', event.target.value)}/></Field><Field label="Tenant code" required><input className="field" required value={tenantForm.tenantCode} onChange={event => setTenant('tenantCode', event.target.value.toUpperCase().replace(/\s/g, '_'))}/></Field><Field label="Status"><select className="field" value={tenantForm.status} onChange={event => setTenant('status', event.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option></select></Field><Field label="Default currency"><input className="field" value={tenantForm.workspace.defaultCurrency} onChange={event => setNested('workspace', 'defaultCurrency', event.target.value.toUpperCase())}/></Field><Field label="Timezone"><input className="field" value={tenantForm.workspace.timezone} onChange={event => setNested('workspace', 'timezone', event.target.value)}/></Field><Field label="Storage provider"><select className="field" value={tenantForm.storage.provider} onChange={event => setNested('storage', 'provider', event.target.value)}><option value="AWS_S3">AWS S3</option></select></Field><Field label="S3 bucket name"><input className="field" value={tenantForm.storage.bucketName} onChange={event => setNested('storage', 'bucketName', event.target.value)}/></Field><Field label="Tenant isolation"><select className="field" value={tenantForm.storage.tenantIsolation} onChange={event => setNested('storage', 'tenantIsolation', event.target.value)}><option value="dedicated_bucket">Dedicated bucket</option><option value="shared_bucket">Shared bucket</option></select></Field></div>
         : resource === 'users' ? <>
           <div className="flex gap-2 border-b border-slate-100 pb-3"><button type="button" onClick={() => setActiveUserTab('details')} className={`rounded-lg px-4 py-2 text-xs font-semibold ${activeUserTab === 'details' ? 'bg-indigo-50 text-indigo-700' : 'text-slate-500 hover:bg-slate-50'}`}>User Details</button><button type="button" onClick={() => setActiveUserTab('memberships')} className={`rounded-lg px-4 py-2 text-xs font-semibold ${activeUserTab === 'memberships' ? 'bg-indigo-50 text-indigo-700' : 'text-slate-500 hover:bg-slate-50'}`}>Memberships <span className="ml-1 rounded-full bg-white/70 px-1.5 py-0.5">{memberships.length}</span></button></div>
-          {activeUserTab === 'details' ? <ObjectFields value={userForm} onChange={setUserForm} emptyMessage="No user fields are available from the API yet. Use Add field to define the exact property names expected by your backend."/> : <div className="space-y-3"><div className="flex items-center justify-between"><div><h4 className="text-sm font-semibold text-slate-800">User memberships</h4><p className="mt-1 text-[10px] text-slate-400">Each membership is a separate set of form fields.</p></div><button type="button" className="btn btn-muted" onClick={addMembership}><Plus size={14}/> Add membership</button></div>{memberships.length === 0 ? <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-400">No memberships added yet.</div> : memberships.map((membership, index) => <div key={index} className="rounded-xl border border-slate-200 p-4"><div className="mb-3 flex items-center justify-between"><span className="text-xs font-semibold text-slate-700">Membership {index + 1}</span><button type="button" className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600" title="Remove membership" onClick={() => setMemberships(items => items.filter((_, itemIndex) => itemIndex !== index))}><Trash2 size={14}/></button></div><ObjectFields value={membership} onChange={next => setMemberships(items => items.map((item, itemIndex) => itemIndex === index ? next : item))} emptyMessage="No membership fields found. Use Add field to add the exact membership properties required by your API."/></div>)}</div>}
+          {activeUserTab === 'details' ? <ObjectFields value={userForm} onChange={setUserForm} emptyMessage="No user fields are available from the API yet. Use Add field to define the exact property names expected by your backend."/> : <div className="space-y-3"><div className="flex items-center justify-between"><div><h4 className="text-sm font-semibold text-slate-800">User memberships</h4><p className="mt-1 text-[10px] text-slate-400">Each membership is a separate set of form fields.</p></div><button type="button" className="btn btn-muted" onClick={addMembership}><Plus size={14}/> Add membership</button></div>{memberships.length === 0 ? <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-400">No memberships added yet.</div> : memberships.map((membership, index) => <div key={index} className="rounded-xl border border-slate-200 p-4"><div className="mb-3 flex items-center justify-between"><span className="text-xs font-semibold text-slate-700">Membership {index + 1}</span><button type="button" className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600" title="Remove membership" onClick={() => setMemberships(items => items.filter((_, itemIndex) => itemIndex !== index))}><Trash2 size={14}/></button></div><ObjectFields value={membership} onChange={next => setMemberships(items => items.map((item, itemIndex) => itemIndex === index ? next : item))} tenantOptions={tenantRows} roleOptions={roleRows} emptyMessage="No membership fields found. Use Add field to add the exact membership properties required by your API."/></div>)}</div>}
         </> : <Field label="JSON payload" required><textarea className="field min-h-[300px] font-mono text-xs" spellCheck="false" value={jsonForm} onChange={event => setJsonForm(event.target.value)}/></Field>}
         {formError && <div className="rounded-lg bg-red-50 p-3 text-xs text-red-700">{formError}</div>}{state.error && <div className="rounded-lg bg-red-50 p-3 text-xs text-red-700">{state.error}</div>}
         <div className="flex justify-end gap-2 border-t border-slate-100 pt-4"><button type="button" className="btn btn-muted" onClick={() => setModal(false)}>Cancel</button><button className="btn btn-primary" disabled={state.saving}><Save size={14}/>{state.saving ? 'Saving...' : editing ? 'Save changes' : 'Create record'}</button></div>
@@ -106,27 +118,36 @@ export default function ResourcePage({ resource }) {
   </>
 }
 
-function ObjectFields({ value, onChange, emptyMessage }) {
+function ObjectFields({ value, onChange, emptyMessage, tenantOptions, roleOptions }) {
   const [newKey, setNewKey] = useState('')
   const entries = Object.entries(value || {}).filter(([key]) => !SYSTEM_FIELDS.has(key))
   const addField = () => {
     const key = newKey.trim()
     if (!key || SYSTEM_FIELDS.has(key) || Object.prototype.hasOwnProperty.call(value || {}, key)) return
-    onChange({ ...(value || {}), [key]: '' }); setNewKey('')
+    onChange({ ...(value || {}), [key]: isRoleField(key) ? [] : '' }); setNewKey('')
   }
   const update = (key, nextValue) => onChange({ ...(value || {}), [key]: nextValue })
   return <div className="space-y-3">
     {entries.length === 0 && <p className="rounded-lg border border-dashed border-slate-200 p-4 text-xs text-slate-500">{emptyMessage}</p>}
     <div className="grid gap-3 sm:grid-cols-2">{entries.map(([key, fieldValue]) => {
       const isObject = fieldValue !== null && typeof fieldValue === 'object' && !Array.isArray(fieldValue)
-      if (isObject) return <div key={key} className="sm:col-span-2 rounded-lg border border-slate-200 p-3"><div className="mb-2 text-xs font-semibold text-slate-700">{labelize(key)}</div><ObjectFields value={fieldValue} onChange={next => update(key, next)} emptyMessage={`No ${labelize(key).toLowerCase()} fields.`}/></div>
+      if (isObject) return <div key={key} className="sm:col-span-2 rounded-lg border border-slate-200 p-3"><div className="mb-2 text-xs font-semibold text-slate-700">{labelize(key)}</div><ObjectFields value={fieldValue} onChange={next => update(key, next)} tenantOptions={tenantOptions} roleOptions={roleOptions} emptyMessage={`No ${labelize(key).toLowerCase()} fields.`}/></div>
       const isBoolean = typeof fieldValue === 'boolean'
       const isNumber = typeof fieldValue === 'number'
       const isArray = Array.isArray(fieldValue)
-      return <Field key={key} label={labelize(key)}><div className="flex items-center gap-2">{isBoolean ? <select className="field" value={String(fieldValue)} onChange={event => update(key, event.target.value === 'true')}><option value="true">True</option><option value="false">False</option></select> : <input className="field" type={isNumber ? 'number' : 'text'} value={isArray ? fieldValue.join(', ') : fieldValue ?? ''} placeholder={key} onChange={event => update(key, isNumber ? (event.target.value === '' ? '' : Number(event.target.value)) : isArray ? event.target.value.split(',').map(item => item.trim()).filter(Boolean) : event.target.value)}/>}</div>{isArray && <span className="mt-1 block text-[10px] text-slate-400">Enter multiple values separated by commas.</span>}</Field>
+      const isTenantId = key === 'tenantId' && Array.isArray(tenantOptions)
+      const isRoles = isRoleField(key)
+      const selectedRoleIds = normalizeRoleIds(fieldValue)
+      return <Field key={key} label={isTenantId ? 'Tenant' : isRoles ? 'Roles' : labelize(key)}><div className="flex items-center gap-2">{isTenantId ? <select className="field" value={fieldValue ?? ''} onChange={event => update(key, event.target.value)}><option value="">Select tenant</option>{tenantOptions.map(tenant => { const tenantId = tenant._id ?? tenant.id; return <option key={tenantId} value={tenantId}>{tenant.tenantName || tenant.tenantCode || tenantId}</option> })}</select> : isRoles ? <select multiple className="field min-h-[104px]" value={selectedRoleIds} onChange={event => update(key, Array.from(event.target.selectedOptions, option => option.value))}>{roleOptions.map(role => { const roleId = role._id ?? role.id; return <option key={roleId} value={roleId}>{role.roleName || role.name || role.title || role.code || roleId}</option> })}</select> : isBoolean ? <select className="field" value={String(fieldValue)} onChange={event => update(key, event.target.value === 'true')}><option value="true">True</option><option value="false">False</option></select> : <input className="field" type={isNumber ? 'number' : 'text'} value={isArray ? fieldValue.join(', ') : fieldValue ?? ''} placeholder={key} onChange={event => update(key, isNumber ? (event.target.value === '' ? '' : Number(event.target.value)) : isArray ? event.target.value.split(',').map(item => item.trim()).filter(Boolean) : event.target.value)}/>}</div>{isArray && <span className="mt-1 block text-[10px] text-slate-400">Enter multiple values separated by commas.</span>}{isTenantId && tenantOptions.length === 0 && <span className="mt-1 block text-[10px] text-amber-600">No tenants found. Create a tenant first or refresh the tenant list.</span>}{isRoles && <span className="mt-1 block text-[10px] text-slate-400">Select multiple roles using Ctrl (Windows) or Command (Mac).{roleOptions.length === 0 ? ' No roles found. Create roles first or refresh the role list.' : ''}</span>}</Field>
     })}</div>
     <div className="flex gap-2"><input className="field text-xs" placeholder="Add property name (e.g. email)" value={newKey} onChange={event => setNewKey(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addField() } }}/><button type="button" className="btn btn-muted shrink-0" onClick={addField}><Plus size={14}/> Add field</button></div>
   </div>
 }
 function labelize(key) { return key.replace(/([A-Z])/g, ' $1').replace(/[._-]/g, ' ').replace(/^./, character => character.toUpperCase()) }
 function Field({ label, required, children }) { return <label className="block"><span className="mb-1.5 block text-xs font-semibold text-slate-700">{label}{required ? ' *' : ''}</span>{children}</label> }
+
+function isRoleField(key) { return /^(roles?|roleIds?|role_id|role_ids)$/i.test(key) }
+function normalizeRoleIds(value) {
+  const values = Array.isArray(value) ? value : value == null || value === '' ? [] : [value]
+  return values.map(item => item && typeof item === 'object' ? (item._id ?? item.id ?? item.roleId) : item).filter(Boolean).map(String)
+}
