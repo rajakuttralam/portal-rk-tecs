@@ -2,7 +2,7 @@ import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
 import { resourceApi, unwrapList } from '../../services/resourceApi'
 
 const initialResource = () => ({ rows: [], pagination: null, loading: false, saving: false, error: null, loaded: false })
-const initialState = { tenants: initialResource(), users: initialResource(), roles: initialResource(), permissions: initialResource() }
+const initialState = { tenants: initialResource(), users: initialResource(), roles: initialResource(), permissions: initialResource(), issues: initialResource() }
 
 export const fetchResource = createAsyncThunk('resources/fetch', async ({ resource, params }, { rejectWithValue }) => {
   try { return { resource, ...unwrapList(await resourceApi[resource].list(params)) } }

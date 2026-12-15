@@ -7,6 +7,7 @@ export const API_RESOURCES = {
   users: '/api/v1/users',
   roles: '/api/v1/roles',
   permissions: '/api/v1/permissions',
+  issues: '/api/v1/issues',
 }
 
 export function readApiSettings() {

@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { Blocks, LayoutDashboard, Building2, Users, ShieldCheck, KeyRound, Settings, X, Save, Code2, Menu } from 'lucide-react'
+import { Blocks, LayoutDashboard, Building2, Users, ShieldCheck, KeyRound, Settings, X, Save, Code2, Menu, Bug } from 'lucide-react'
 import { useDispatch } from 'react-redux'
 import ResourcePage from './features/resources/ResourcePage'
 import { readApiSettings, writeApiSettings, API_BASE_URL } from './services/httpClient'
 import { fetchResource } from './features/resources/resourceSlice'
 
-const NAV=[['tenants','Tenants',Building2],['users','Users',Users],['roles','Roles',ShieldCheck],['permissions','Permissions',KeyRound]]
+const NAV=[['tenants','Tenants',Building2],['users','Users',Users],['roles','Roles',ShieldCheck],['permissions','Permissions',KeyRound],['issues','Issues',Bug]]
 export default function App(){
  const [active,setActive]=useState('tenants'),[settingsOpen,setSettingsOpen]=useState(false),[mobile,setMobile]=useState(false),[settings,setSettings]=useState(readApiSettings()),[saved,setSaved]=useState(false)
  const dispatch=useDispatch()
