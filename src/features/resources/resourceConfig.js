@@ -4,6 +4,7 @@ export const RESOURCE_META = {
   roles: { title: 'Roles', singular: 'Role', description: 'Manage role definitions and access assignments.' },
   permissions: { title: 'Permissions', singular: 'Permission', description: 'Manage platform permissions and resource actions.' },
   issues: { title: 'Issues', singular: 'Issue', description: 'Track bugs, tasks and operational issues.' },
+  documents: { title: 'Documents', singular: 'Document', description: 'Manage document metadata and S3 storage references.' },
 }
 export const TENANT_DEFAULT = {
   tenantCode: '', tenantName: '', status: 'active',
@@ -18,6 +19,14 @@ export const issueColumns = [
   { key: 'created_at', label: 'Created' },
 ]
 export const ISSUE_DEFAULT = { issue_code: '', title: '', description: '', status: 'OPEN', priority: 'MEDIUM', type: 'BUG', reporter_id: '', assignee_id: '', labels: [], created_at: '', updated_at: '' }
+export const DOCUMENT_DEFAULT = { documentId: '', tenantId: '', fileName: '', fileType: '', fileSize: 0, bucketName: 'eagleepm-documents', s3Key: '', module: 'PROJECT', referenceId: '', uploadedBy: '', uploadedAt: '', status: 'ACTIVE' }
+export const documentColumns = [
+  { key: 'documentId', label: 'Document ID' }, { key: 'fileName', label: 'File name' },
+  { key: 'module', label: 'Module' }, { key: 'referenceId', label: 'Reference ID' },
+  { key: 'fileType', label: 'File type' }, { key: 'fileSize', label: 'Size' },
+  { key: 'bucketName', label: 'S3 bucket' }, { key: 'status', label: 'Status' },
+  { key: 'uploadedBy', label: 'Uploaded by' }, { key: 'uploadedAt', label: 'Uploaded at' },
+]
 export const tenantColumns = [
   { key: 'tenantName', label: 'Tenant name' }, { key: 'tenantCode', label: 'Tenant code' },
   { key: 'status', label: 'Status' }, { key: 'workspace.defaultCurrency', label: 'Currency' },
